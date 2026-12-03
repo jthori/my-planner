@@ -78,7 +78,7 @@ footer{max-width:760px;margin:0 auto;padding:0 12px;display:flex;gap:8px;flex-wr
       <button class="p" id="addt" style="flex:1">Add</button>
       <button class="mic" id="micT">&#127908; Speak task</button>
     </div>
-    <p class="hint">Voice typing may send audio to the browser's speech service: Google on Chrome, Apple on Safari. It may not work offline.</p>
+    <p class="hint" id="micTnote">Voice typing may send your audio to the browser&#39;s speech service (Google on Chrome, Apple on Safari) and may not work offline.</p>
     <div id="tasks" style="margin-top:8px"></div>
   </section>
 
@@ -115,7 +115,7 @@ footer{max-width:760px;margin:0 auto;padding:0 12px;display:flex;gap:8px;flex-wr
         </select>
         <button class="mic" id="mic">&#127908; Start</button>
       </div>
-      <p class="hint">Voice typing may send audio to the browser's speech service: Google on Chrome, Apple on Safari. It may not work offline.</p>
+      <p class="hint" id="micnote">Voice typing may send your audio to the browser&#39;s speech service (Google on Chrome, Apple on Safari) and may not work offline.</p>
       <textarea id="vtxt" placeholder="Your speech appears here. You can edit it before saving." style="margin-top:8px"></textarea>
       <p class="hint" id="vhint"></p>
     </div>
