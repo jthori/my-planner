@@ -262,7 +262,7 @@ function showSyncUI(){
   if(on)setSyncStatus(sync.lastSync?('Synced '+new Date(sync.lastSync).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+(sync.fail?' (earlier; last attempt failed)':'')):'Connecting...');
 }
 async function gh(path,opts){
-  const r=await fetch('https://api.github.com'+path,{...opts,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+sync.token,...((opts&&opts.headers)||{})}});
+  const r=await fetch('https://api.github.com'+path,{cache:'no-store',...opts,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+sync.token,...((opts&&opts.headers)||{})}});
   if(!r.ok)throw new Error(r.status===401||r.status===403?'Invalid or expired sync code':'Network error '+r.status);
   return r.status===204?{}:r.json();
 }
@@ -294,7 +294,7 @@ async function syncNow(){
     const g=await gh('/gists/'+id);
     const f=g.files['planner-sync.json'];
     let content=f.content;
-    if(f.truncated)content=await(await fetch(f.raw_url)).text();
+    if(f.truncated)content=await(await fetch(f.raw_url,{cache:'no-store'})).text();
     const remote=JSON.parse(content||'{}');
     const remoteChanged=mergeRemote(remote);
     const doc={v:1,days:{},ts:db._ts};
