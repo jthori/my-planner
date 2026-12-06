@@ -253,7 +253,15 @@ $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{
 // sync
 const SKEY='planner.sync';
 let sync=null;try{sync=JSON.parse(localStorage.getItem(SKEY))}catch(e){}
-let syncBusy=false,syncTimer=null;
+let syncBusy=false,syncTimer=null,syncKey=null;
+async function keyFromToken(t){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('planner-sync-v2:'+t));return crypto.subtle.importKey('raw',h,'AES-GCM',false,['encrypt','decrypt'])}
+function b64(a){const u=new Uint8Array(a);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}
+function unb64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
+async function encDoc(doc){const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},syncKey,new TextEncoder().encode(JSON.stringify(doc)));
+  return JSON.stringify({v:2,iv:b64(iv),data:b64(ct)})}
+async function decDoc(env){const ct=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(env.iv)},syncKey,unb64(env.data));
+  return JSON.parse(new TextDecoder().decode(ct))}
 function saveSync(){localStorage.setItem(SKEY,JSON.stringify(sync))}
 function setSyncStatus(m,cls){$('syncStatus').textContent=m;$('syncStatus').className=cls||''}
 function showSyncUI(){
@@ -295,12 +303,14 @@ async function syncNow(){
     const f=g.files['planner-sync.json'];
     let content=f.content;
     if(f.truncated)content=await(await fetch(f.raw_url,{cache:'no-store'})).text();
-    const remote=JSON.parse(content||'{}');
+    const parsed=JSON.parse(content||'{}');
+    const remote=(parsed&&parsed.v===2&&parsed.data)?await decDoc(parsed):parsed;
     const remoteChanged=mergeRemote(remote);
     const doc={v:1,days:{},ts:db._ts};
     for(const k of Object.keys(db))if(k!=='_ts')doc.days[k]=db[k];
-    if(remoteChanged||sync.dirty){
-      await gh('/gists/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({files:{'planner-sync.json':{content:JSON.stringify(doc)}}})});
+    if(remoteChanged||sync.dirty||!parsed.v||parsed.v!==2){
+      const enc=await encDoc(doc);
+      await gh('/gists/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({files:{'planner-sync.json':{content:enc}}})});
       sync.dirty=false;
     }
     sync.lastSync=Date.now();sync.fail=false;saveSync();
@@ -313,8 +323,8 @@ $('syncConnect').onclick=async()=>{
   const t=$('syncCode').value.trim();
   if(!t){$('syncMsg').textContent='Paste the sync code first.';return}
   $('syncMsg').textContent='Connecting...';
-  sync={token:t};
-  try{await findGist();saveSync();showSyncUI();syncNow()}
+  sync={token:t};syncKey=null;
+  try{syncKey=await keyFromToken(t);await findGist();saveSync();showSyncUI();syncNow()}
   catch(e){sync=null;$('syncMsg').textContent=e.message+'. Check the code and try again.';$('syncMsg').className='hint errmsg'}
 };
 $('syncShow').onclick=()=>{const b=$('syncCodeBox');b.hidden=!b.hidden;if(!b.hidden)$('syncCodeTxt').textContent=sync.token};
@@ -324,7 +334,7 @@ $('syncForget').onclick=()=>{if(!confirm('Disconnect this device from sync? The 
 $('syncNowBtn').onclick=()=>syncNow();
 setInterval(()=>{if(sync&&sync.token&&!document.hidden)syncNow()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sync&&sync.token)syncNow()});
-showSyncUI();if(sync&&sync.token)syncNow();
+showSyncUI();if(sync&&sync.token)keyFromToken(sync.token).then(k=>{syncKey=k;syncNow()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
 </script>
